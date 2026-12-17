@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subnet Calculator by Alishba Wahid</title>
+<meta name="description" content="Enter an IP and a prefix like /26 and see the network, broadcast, usable hosts and every subnet in the block. Free subnetting helper for networking students.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧮</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;600&family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F2F6F7; --card:#FFFFFF; --ink:#10293A; --muted:#5B7080; --line:#D5E0E6;
+  --net:#1D5FD1; --net-bg:#DDE9FB; --host:#0E9B7E; --host-bg:#D6F3EB; --hit:#FFF3C4;
+  --sans:'Familjen Grotesk',system-ui,sans-serif; --mono:'Azeret Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#0D1A24;--card:#142634;--ink:#E4EEF3;--muted:#8DA4B3;--line:#25414F;
+    --net:#6EA2FF;--net-bg:#1B3558;--host:#3FD1B0;--host-bg:#124237;--hit:#4A4217;}
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.5}
+main{max-width:860px;margin:0 auto;padding:32px 18px 56px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}
+.lead{color:var(--muted);margin:0 0 28px;max-width:56ch}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.form{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+input{font:600 20px var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--net);outline-offset:2px}
+#ip{width:min(100%,260px)} #cidr{width:150px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{font:600 15px var(--mono);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--net);border-color:var(--net);color:#fff}
+.err{color:#C23B3B;margin:14px 0 0;min-height:1.4em;font-size:15px}
+#out[hidden]{display:none}
+
+.strip{margin:26px 0 8px}
+.octets{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.oct .bits{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.bit{font:600 clamp(11px,3.2vw,18px) var(--mono);text-align:center;padding:8px 0;border-radius:4px}
+.bit.n{background:var(--net-bg);color:var(--net)}
+.bit.h{background:var(--host-bg);color:var(--host)}
+.oct .dec{font:600 15px var(--mono);margin-top:6px;text-align:center;color:var(--muted)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .ln::before{background:var(--net)} .legend .lh::before{background:var(--host)}
+
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:22px 0 0}
+dl div{background:var(--card);padding:12px 14px}
+dt{font-size:14px;color:var(--muted)}
+dd{margin:2px 0 0;font:600 18px var(--mono);overflow-wrap:anywhere}
+dd.big{color:var(--host)}
+
+.trick{margin-top:22px;border-left:4px solid var(--host);padding:6px 0 6px 16px}
+.trick b{display:block;margin-bottom:2px}
+h2{font-size:22px;margin:34px 0 4px}
+.sub{color:var(--muted);margin:0 0 12px;font-size:15px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:560px;font:400 15px var(--mono)}
+th{font:600 14px var(--sans);text-align:left;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:9px 12px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+tr.hit td{background:var(--hit);font-weight:600}
+.pager{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:15px;color:var(--muted)}
+.pager button,.share{font:600 15px var(--sans);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+.pager button:disabled{opacity:.4;cursor:default}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;font-size:15px;color:var(--muted)}
+footer a{color:var(--net);font-weight:600;text-decoration:none}
+footer a:hover{text-decoration:underline}
+.links{display:flex;gap:16px;flex-wrap:wrap}
+@media (prefers-reduced-motion:no-preference){.bit{transition:background .2s,color .2s}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Subnet calculator</h1>
+  <p class="lead">Subnetting bhool gaye? IP aur prefix likho (jaise /26) aur dekho kitne bits network ke hain, kitne host ke, aur har subnet ki range kya hai.</p>
+
+  <section class="panel" aria-label="Calculator">
+    <div class="form">
+      <label>IP address <input id="ip" value="192.168.1.10" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
+      <label>Prefix or mask <input id="cidr" value="/26" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Common prefixes"></div>
+    <p class="err" id="err" role="alert"></p>
+
+    <div id="out" hidden>
+      <div class="strip">
+        <div class="octets" id="octets"></div>
+        <div class="legend"><span class="ln">Network bits (fixed)</span><span class="lh">Host bits (devices ke liye)</span></div>
+      </div>
+      <dl id="facts"></dl>
+      <div class="trick" id="trick"></div>
+    </div>
+  </section>
+
+  <div id="listWrap" hidden>
+    <h2 id="listTitle">All subnets</h2>
+    <p class="sub" id="listSub"></p>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>Network</th><th>Usable range</th><th>Broadcast</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="pager">
+      <button id="prev">Previous</button><button id="next">Next</button><span id="pg"></span>
+    </div>
+  </div>
+
+  <footer>
+    <span>Made by Alishba Wahid, networking &amp; cybersecurity student</span>
+    <span class="links">
+      <a href="https://github.com/alishba-cyb" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://alishba-cyb.github.io/portfolio" target="_blank" rel="noopener">Portfolio</a>
+      <button class="share" id="share">Copy link to share</button>
+    </span>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var PAGE=16, page=0, state=null;
+
+  function parseIP(s){
+    var p=s.trim().split('.');
+    if(p.length!==4) return null;
+    var n=0;
+    for(var i=0;i<4;i++){
+      if(!/^\d{1,3}$/.test(p[i])) return null;
+      var v=+p[i]; if(v>255) return null;
+      n=n*256+v;
+    }
+    return n>>>0;
+  }
+  function toIP(n){return [n>>>24,(n>>>16)&255,(n>>>8)&255,n&255].join('.')}
+  function maskOf(p){return p===0?0:((0xFFFFFFFF<<(32-p))>>>0)}
+  function prefixFromMask(m){
+    var n=parseIP(m); if(n===null) return null;
+    var p=0; while(p<32 && (n&(1<<(31-p)))) p++;
+    return maskOf(p)===n ? p : null;
+  }
+  function bin8(v){return ('00000000'+v.toString(2)).slice(-8)}
+
+  function readInputs(){
+    var ipRaw=$('ip').value.trim(), cRaw=$('cidr').value.trim();
+    if(ipRaw.indexOf('/')>-1){var a=ipRaw.split('/'); ipRaw=a[0]; if(!cRaw) cRaw=a[1]; else $('cidr').value='/'+a[1];}
+    var ip=parseIP(ipRaw);
+    if(ip===null) return {error:'IP sahi nahi hai. Format: 192.168.1.10 (har number 0 se 255).'};
+    var p;
+    if(cRaw.indexOf('.')>-1){ p=prefixFromMask(cRaw); if(p===null) return {error:'Mask sahi nahi hai. Example: 255.255.255.192'}; }
+    else { cRaw=cRaw.replace('/',''); if(!/^\d{1,2}$/.test(cRaw)) return {error:'Prefix 0 se 32 ke beech likho, jaise /26.'}; p=+cRaw; if(p>32) return {error:'Prefix 32 se bara nahi ho sakta.'}; }
+    return {ip:ip,p:p};
+  }
+
+  function calc(ip,p){
+    var m=maskOf(p), net=(ip&m)>>>0, wild=(~m)>>>0, bc=(net|wild)>>>0;
+    var total=Math.pow(2,32-p), usable, first, last;
+    if(p<=30){usable=total-2; first=net+1; last=bc-1;}
+    else if(p===31){usable=2; first=net; last=bc;}
+    else {usable=1; first=net; last=net;}
+    return {ip:ip,p:p,m:m,net:net,wild:wild,bc:bc,total:total,usable:usable,first:first,last:last};
+  }
+
+  function kind(ip){
+    var a=ip>>>24,b=(ip>>>16)&255;
+    var cls=a<128?'A':a<192?'B':a<224?'C':a<240?'D (multicast)':'E (reserved)';
+    var priv=(a===10)||(a===172&&b>=16&&b<=31)||(a===192&&b===168);
+    var extra=a===127?'Loopback':a===169&&b===254?'APIPA (link-local)':priv?'Private':'Public';
+    return 'Class '+cls+', '+extra;
+  }
+
+  function fmt(n){return n.toLocaleString('en-US')}
+
+  function render(){
+    var r=readInputs(), err=$('err');
+    if(r.error){err.textContent=r.error; $('out').hidden=true; $('listWrap').hidden=true; return;}
+    err.textContent='';
+    var s=calc(r.ip,r.p); state=s;
+    syncChips(s.p);
+
+    // bit strip
+    var o='';
+    for(var i=0;i<4;i++){
+      var byte=(s.ip>>>(24-8*i))&255, b=bin8(byte), cells='';
+      for(var j=0;j<8;j++){var idx=i*8+j; cells+='<span class="bit '+(idx<s.p?'n':'h')+'">'+b[j]+'</span>';}
+      o+='<div class="oct"><div class="bits">'+cells+'</div><div class="dec">'+byte+'</div></div>';
+    }
+    $('octets').innerHTML=o;
+
+    var mt=toIP(s.m);
+    var facts=[
+      ['Network address',toIP(s.net)],
+      ['Broadcast address',toIP(s.bc)],
+      ['First usable host',toIP(s.first)],
+      ['Last usable host',toIP(s.last)],
+      ['Subnet mask',mt+'  (/'+s.p+')'],
+      ['Wildcard mask',toIP(s.wild)],
+      ['Usable hosts',fmt(s.usable),'big'],
+      ['Total addresses',fmt(s.total)],
+      ['IP type',kind(s.ip)]
+    ];
+    $('facts').innerHTML=facts.map(function(f){return '<div><dt>'+f[0]+'</dt><dd'+(f[2]?' class="big"':'')+'>'+f[1]+'</dd></div>'}).join('');
+
+    // trick
+    var t='';
+    if(s.p%8===0){
+      t='<b>Yaad rakhne ka trick</b>/'+s.p+' par mask ke octet poore 255 ya 0 hain, is liye subnet seedha octet ki hadd par banta hai.';
+    } else {
+      var oi=Math.floor(s.p/8), mo=(s.m>>>(24-8*oi))&255, block=256-mo, steps=[];
+      for(var k=0;k<8&&k*block<256;k++) steps.push(k*block);
+      t='<b>Yaad rakhne ka trick</b>Octet '+(oi+1)+' mein mask '+mo+' hai. Block size = 256 − '+mo+' = <b style="display:inline">'+block+'</b>. Subnets har '+block+' ke gap par shuru hote hain: '+steps.join(', ')+(steps.length*block<256?'…':'')+'.';
+    }
+    $('trick').innerHTML=t;
+    $('out').hidden=false;
+
+    // subnet list
+    var a=s.ip>>>24, parent=a<128?8:a<192?16:24;
+    var lw=$('listWrap');
+    if(s.p<=parent || s.p>32){
+      lw.hidden=true;
+    } else {
+      var count=Math.pow(2,s.p-parent), size=s.total;
+      var pbase=(s.ip&maskOf(parent))>>>0;
+      var cur=Math.floor((s.net-pbase)/size);
+      page=Math.floor(cur/PAGE);
+      state.list={count:count,size:size,pbase:pbase,cur:cur,parent:parent};
+      $('listTitle').textContent='Saare /'+s.p+' subnets';
+      $('listSub').textContent=toIP(pbase)+'/'+parent+' ko /'+s.p+' mein todne par '+fmt(count)+' subnets milte hain. Tumhara IP wali row highlight hai.';
+      lw.hidden=false;
+      renderRows();
+    }
+    try{history.replaceState(null,'','#'+encodeURIComponent(toIP(s.ip)+'/'+s.p));}catch(e){}
+  }
+
+  function renderRows(){
+    var L=state.list, s=state, pages=Math.ceil(L.count/PAGE), h='';
+    var start=page*PAGE, end=Math.min(start+PAGE,L.count);
+    for(var i=start;i<end;i++){
+      var n=(L.pbase+i*L.size)>>>0, b=(n+L.size-1)>>>0;
+      var f=s.p<=30?n+1:n, l=s.p<=30?b-1:b;
+      if(s.p===32){l=n;}
+      h+='<tr'+(i===L.cur?' class="hit"':'')+'><td>'+i+'</td><td>'+toIP(n)+'/'+s.p+'</td><td>'+toIP(f)+' – '+toIP(l)+'</td><td>'+toIP(b)+'</td></tr>';
+    }
+    $('rows').innerHTML=h;
+    $('pg').textContent='Page '+(page+1)+' of '+pages;
+    $('prev').disabled=page===0; $('next').disabled=page>=pages-1;
+  }
+
+  // chips
+  var chips=$('chips');
+  for(var p=8;p<=30;p++){ if(p===8||p===16||p>=22){
+    var b=document.createElement('button'); b.className='chip'; b.type='button'; b.textContent='/'+p; b.setAttribute('aria-pressed','false'); b.dataset.p=p;
+    b.addEventListener('click',function(){$('cidr').value='/'+this.dataset.p; render();});
+    chips.appendChild(b);
+  }}
+  function syncChips(p){Array.prototype.forEach.call(chips.children,function(c){c.setAttribute('aria-pressed',String(+c.dataset.p===p))})}
+
+  $('ip').addEventListener('input',render);
+  $('cidr').addEventListener('input',render);
+  $('prev').addEventListener('click',function(){if(page>0){page--;renderRows();}});
+  $('next').addEventListener('click',function(){page++;renderRows();});
+  $('share').addEventListener('click',function(){
+    var btn=this, url=location.href;
+    var done=function(){btn.textContent='Link copied'; setTimeout(function(){btn.textContent='Copy link to share'},1800)};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(done,function(){window.prompt('Copy this link:',url)});}
+    else window.prompt('Copy this link:',url);
+  });
+
+  // load from #ip/prefix
+  var hsh=decodeURIComponent(location.hash.slice(1));
+  if(/^[\d.]+\/\d{1,2}$/.test(hsh)){var q=hsh.split('/'); $('ip').value=q[0]; $('cidr').value='/'+q[1];}
+  render();
+})();
+</script>
+</body>
+</html>
